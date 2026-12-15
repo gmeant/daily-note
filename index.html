@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘의 배움 한 줄</title>
+<style>
+  :root { --ink:#1d2430; --sub:#5b6573; --line:#d9dee6; --accent:#1f6feb; --bg:#f4f6f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Pretendard","Noto Sans KR",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 520px; margin: 0 auto; padding: 28px 18px 48px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  .lead { color: var(--sub); margin: 0 0 22px; line-height: 1.5; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; }
+  label { display:block; font-weight:700; margin: 16px 0 8px; }
+  label:first-child { margin-top:0; }
+  select, textarea { width:100%; font: inherit; padding:12px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  textarea { min-height: 92px; resize: vertical; }
+  .count { text-align:right; color:var(--sub); font-size:13px; margin-top:4px; }
+  .levels { display:flex; gap:8px; }
+  .levels input { position:absolute; opacity:0; }
+  .levels span { display:block; text-align:center; padding:12px 6px; border:1px solid var(--line); border-radius:10px; cursor:pointer; line-height:1.35; font-size:14px; }
+  .levels input:checked + span { border-color:var(--accent); background:#eaf2ff; font-weight:700; }
+  .levels label { flex:1; margin:0; position:relative; font-weight:400; }
+  button { width:100%; margin-top:20px; padding:14px; font: inherit; font-weight:700; color:#fff; background:var(--accent); border:0; border-radius:10px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .msg { margin-top:14px; min-height:22px; line-height:1.5; }
+  .msg.ok { color:#1a7f37; } .msg.err { color:#c62828; }
+  .note { margin-top:18px; font-size:13px; color:var(--sub); line-height:1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>오늘의 배움 한 줄</h1>
+  <p class="lead">수업이 끝나면 오늘 배운 것을 한 줄로 남겨 주세요. 이름은 받지 않아요.</p>
+  <form class="card" id="form">
+    <label for="subject">과목</label>
+    <select id="subject" required>
+      <option value="">고르세요</option>
+      <option>자동차 기관</option><option>자동차 섀시</option><option>자동차 전기·전자</option>
+      <option>자동차 정비 실습</option><option>공통 과목</option><option>기타</option>
+    </select>
+
+    <label for="note">오늘 배운 것 한 줄</label>
+    <textarea id="note" maxlength="200" required placeholder="예: 엔진오일은 규정량보다 많아도 문제가 된다는 걸 알았다"></textarea>
+    <div class="count"><span id="len">0</span> / 200</div>
+
+    <label>얼마나 이해했나요?</label>
+    <div class="levels">
+      <label><input type="radio" name="level" value="1" required><span>🤔<br>어려웠어요</span></label>
+      <label><input type="radio" name="level" value="2"><span>🙂<br>보통이에요</span></label>
+      <label><input type="radio" name="level" value="3"><span>😄<br>잘 알겠어요</span></label>
+    </div>
+
+    <button type="submit" id="send">제출하기</button>
+    <div class="msg" id="msg" role="status"></div>
+  </form>
+  <p class="note">이름, 학번, 연락처는 적지 마세요. 적은 내용은 선생님이 수업 개선에 참고하는 용도로만 쓰입니다.</p>
+</main>
+<script>
+  // 공개해도 되는 값만 넣었습니다 (공개용 키). 비밀 키는 이 파일에 없습니다.
+  const SUPABASE_URL = "https://gqydmzwfnrjdoefhetyc.supabase.co";
+  const PUBLISHABLE_KEY = "sb_publishable_4j8J1RGDLTiBXj4E__2weA_P-nI6P7T";
+
+  const form = document.getElementById("form");
+  const note = document.getElementById("note");
+  const len = document.getElementById("len");
+  const msg = document.getElementById("msg");
+  const send = document.getElementById("send");
+
+  note.addEventListener("input", () => { len.textContent = note.value.length; });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const level = form.querySelector('input[name="level"]:checked');
+    const body = {
+      subject: document.getElementById("subject").value,
+      note: note.value.trim(),
+      level: level ? Number(level.value) : null
+    };
+    if (!body.subject || !body.note || !body.level) { show("모두 골라 주세요.", "err"); return; }
+
+    send.disabled = true; show("보내는 중...", "");
+    try {
+      const res = await fetch(SUPABASE_URL + "/rest/v1/daily_notes", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": PUBLISHABLE_KEY,
+          "Prefer": "return=minimal"
+        },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error("저장하지 못했어요. 잠시 뒤 다시 해 주세요. (" + res.status + ")");
+      form.reset(); len.textContent = "0";
+      show("제출했어요. 오늘도 수고했어요!", "ok");
+    } catch (err) {
+      show(err.message, "err");
+    } finally {
+      send.disabled = false;
+    }
+  });
+
+  function show(text, cls) { msg.textContent = text; msg.className = "msg " + cls; }
+</script>
+</body>
+</html>
