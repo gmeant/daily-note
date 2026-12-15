@@ -14,7 +14,7 @@
   .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; }
   label { display:block; font-weight:700; margin: 16px 0 8px; }
   label:first-child { margin-top:0; }
-  select, textarea { width:100%; font: inherit; padding:12px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  select, textarea, input[type="text"], #code { width:100%; font: inherit; padding:12px; border:1px solid var(--line); border-radius:10px; background:#fff; }
   textarea { min-height: 92px; resize: vertical; }
   .count { text-align:right; color:var(--sub); font-size:13px; margin-top:4px; }
   .levels { display:flex; gap:8px; }
@@ -34,6 +34,9 @@
   <h1>오늘의 배움 한 줄</h1>
   <p class="lead">수업이 끝나면 오늘 배운 것을 한 줄로 남겨 주세요. 이름은 받지 않아요.</p>
   <form class="card" id="form">
+    <label for="code">오늘의 코드</label>
+    <input id="code" inputmode="numeric" autocomplete="off" required placeholder="칠판에 적힌 숫자를 입력하세요">
+
     <label for="subject">과목</label>
     <select id="subject" required>
       <option value="">고르세요</option>
@@ -58,9 +61,8 @@
   <p class="note">이름, 학번, 연락처는 적지 마세요. 적은 내용은 선생님이 수업 개선에 참고하는 용도로만 쓰입니다.</p>
 </main>
 <script>
-  // 공개해도 되는 값만 넣었습니다 (공개용 키). 비밀 키는 이 파일에 없습니다.
-  const SUPABASE_URL = "https://gqydmzwfnrjdoefhetyc.supabase.co";
-  const PUBLISHABLE_KEY = "sb_publishable_4j8J1RGDLTiBXj4E__2weA_P-nI6P7T";
+  // 서버 함수 주소만 들어 있습니다. 비밀 키는 이 파일에 없습니다.
+  const SUBMIT_URL = "https://gqydmzwfnrjdoefhetyc.supabase.co/functions/v1/submit-note";
 
   const form = document.getElementById("form");
   const note = document.getElementById("note");
@@ -74,25 +76,20 @@
     e.preventDefault();
     const level = form.querySelector('input[name="level"]:checked');
     const body = {
+      code: document.getElementById("code").value.trim(),
       subject: document.getElementById("subject").value,
       note: note.value.trim(),
       level: level ? Number(level.value) : null
     };
-    if (!body.subject || !body.note || !body.level) { show("모두 골라 주세요.", "err"); return; }
+    if (!body.code || !body.subject || !body.note || !body.level) { show("모두 골라 주세요.", "err"); return; }
 
     send.disabled = true; show("보내는 중...", "");
     try {
-      const res = await fetch(SUPABASE_URL + "/rest/v1/daily_notes", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "apikey": PUBLISHABLE_KEY,
-          "Prefer": "return=minimal"
-        },
-        body: JSON.stringify(body)
-      });
-      if (!res.ok) throw new Error("저장하지 못했어요. 잠시 뒤 다시 해 주세요. (" + res.status + ")");
-      form.reset(); len.textContent = "0";
+      const res = await fetch(SUBMIT_URL, { method: "POST", body: JSON.stringify(body) });
+      let data = {};
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) throw new Error(data.error || "저장하지 못했어요. 잠시 뒤 다시 해 주세요. (" + res.status + ")");
+      const keep = document.getElementById("code").value; form.reset(); len.textContent = "0"; document.getElementById("code").value = keep;
       show("제출했어요. 오늘도 수고했어요!", "ok");
     } catch (err) {
       show(err.message, "err");
