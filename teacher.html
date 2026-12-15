@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>교사용 · 오늘의 배움 요약</title>
+<style>
+  :root { --ink:#1d2430; --sub:#5b6573; --line:#d9dee6; --accent:#1f6feb; --bg:#f4f6f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Pretendard","Noto Sans KR",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 640px; margin: 0 auto; padding: 28px 18px 48px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  .lead { color: var(--sub); margin: 0 0 22px; line-height: 1.5; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:22px; }
+  button { padding:14px 22px; font: inherit; font-weight:700; color:#fff; background:var(--accent); border:0; border-radius:10px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .meta { margin: 16px 0 0; color: var(--sub); font-size: 14px; }
+  pre { white-space: pre-wrap; word-break: keep-all; font: inherit; line-height: 1.7; margin: 16px 0 0; }
+  .err { color:#c62828; }
+  .note { margin-top:18px; font-size:13px; color:var(--sub); line-height:1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>오늘의 배움 요약 (교사용)</h1>
+  <p class="lead">학생들이 남긴 최근 기록을 AI가 세 줄로 정리해 줘요. 원본 기록은 이 화면에 나오지 않아요.</p>
+  <div class="card">
+    <button id="go">AI 요약 보기</button>
+    <p class="meta" id="meta"></p>
+    <pre id="out"></pre>
+  </div>
+  <p class="note">AI 요약은 참고용 초안입니다. 정확하지 않을 수 있으니 수업에 쓰기 전에 선생님이 한 번 확인해 주세요.</p>
+</main>
+<script>
+  // 서버 함수 주소만 들어 있습니다. Gemini 키는 이 파일에 없고 Supabase 비밀 값에만 있습니다.
+  const SUMMARY_URL = "https://gqydmzwfnrjdoefhetyc.supabase.co/functions/v1/daily-summary";
+
+  const go = document.getElementById("go");
+  const out = document.getElementById("out");
+  const meta = document.getElementById("meta");
+
+  go.addEventListener("click", async () => {
+    go.disabled = true; out.className = ""; out.textContent = "AI가 정리하는 중..."; meta.textContent = "";
+    try {
+      const res = await fetch(SUMMARY_URL, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "요약을 만들지 못했어요. (" + res.status + ")");
+      out.textContent = data.summary;
+      meta.textContent = "최근 기록 " + data.count + "개를 바탕으로 했어요.";
+    } catch (err) {
+      out.className = "err"; out.textContent = err.message;
+    } finally {
+      go.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
